@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<h3>Add Product</h3>
+
+<form method="POST">
+    Name: <input type="text" name="name"><br><br>
+    Price: <input type="number" name="price"><br><br>
+    Stock: <input type="number" name="stock"><br><br>
+    <button type="submit">Add</button>
+</form>
+
+{% endblock %}

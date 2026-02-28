@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<center><h3>Generate Invoice</h3>
+
+<form method="POST">
+
+<div id="product-container">
+
+    <div class="product-row">
+        Product:
+        <select name="product_id">
+            {% for product in products %}
+            <option value="{{ product.id }}">
+                {{ product.name }} (Stock: {{ product.stock }})
+            </option>
+            {% endfor %}
+        </select>
+
+        Quantity:
+        <input type="number" name="quantity" required>
+    </div>
+
+</div>
+
+
+
+<button type="button" onclick="addProduct()">Add More Product</button>
+<button type="submit">Generate Invoice</button>
+
+</form>
+
+
+<script>
+function addProduct() {
+    const container = document.getElementById("product-container");
+
+    const row = document.createElement("div");
+    row.classList.add("product-row");
+
+    row.innerHTML = `
+        <br>
+        Product:
+        <select name="product_id">
+            {% for product in products %}
+            <option value="{{ product.id }}">
+                {{ product.name }} (Stock: {{ product.stock }})
+            </option>
+            {% endfor %}
+        </select>
+
+        Quantity:
+        <input type="number" name="quantity" required>
+    `;
+
+    container.appendChild(row);
+}
+</script>
+
+{% endblock %}

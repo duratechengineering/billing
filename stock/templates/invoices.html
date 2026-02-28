@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Invoice List</h2>
+
+<table border="1" width="100%" cellpadding="10">
+    <tr>
+        <th>Invoice ID</th>
+        <th>Date</th>
+        <th>Products</th>
+        <th>Total Amount</th>
+        <th>Action</th>
+    </tr>
+
+    {% for invoice in invoice_data %}
+    <tr>
+        <td>{{ invoice.id }}</td>
+        <td>{{ invoice.date }}</td>
+
+        <td>
+            {% for product in invoice.products %}
+                {{ product.name }} - Qty: {{ product.quantity }} (₹{{ product.item_total }}) <br>
+            {% endfor %}
+        </td>
+
+        <td>₹ {{ invoice.total }}</td>
+
+        <td>
+            <a href="/invoice/{{ invoice.id }}">Print</a> |
+            <a href="/delete_invoice/{{ invoice.id }}">Delete</a>
+        </td>
+    </tr>
+    {% endfor %}
+
+</table>
+
+{% endblock %}
