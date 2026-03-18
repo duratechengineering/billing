@@ -43,11 +43,11 @@
 
 <div class="invoice-header">
     <div>
-        <h2>Company Name</h2>
-        <p>
-            Street Address<br>
-            City, State ZIP<br>
-            Phone: 000-000-0000
+        <h2>JPS BAGS</h2>
+        <p>123, Gandhi Street<br>
+Anna Nagar<br>
+Chennai, Tamil Nadu 600040<br>
+Phone: +91 98765 43210
         </p>
     </div>
 
@@ -62,9 +62,10 @@
 
 <h4>BILL TO</h4>
 <p>
-    Customer Name<br>
-    Customer Address<br>
-    City, ZIP
+   
+{{ invoice.customer_name }}<br>
+{{ invoice.customer_address }}
+ 
 </p>
 
 <table class="invoice-table">

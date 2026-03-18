@@ -1,60 +1,66 @@
 {% extends 'base.html' %}
 {% block content %}
 
-<center><h3>Generate Invoice</h3>
+<center><h3>Generate Invoice</h3></center>
 
 <form method="POST">
 
+<h4>Products</h4>
+
 <div id="product-container">
 
-    <div class="product-row">
-        Product:
-        <select name="product_id">
-            {% for product in products %}
-            <option value="{{ product.id }}">
-                {{ product.name }} (Stock: {{ product.stock }})
-            </option>
-            {% endfor %}
-        </select>
+<div class="product-row">
 
-        Quantity:
-        <input type="number" name="quantity" required>
-    </div>
+Product:
+<select name="product_id[]">
+{% for product in products %}
+<option value="{{ product.id }}">
+{{ product.name }} (Stock: {{ product.stock }})
+</option>
+{% endfor %}
+</select>
+
+Quantity:
+<input type="number" name="quantity[]" min="1" value="1" required>
 
 </div>
 
+</div>
 
+<br>
 
 <button type="button" onclick="addProduct()">Add More Product</button>
 <button type="submit">Generate Invoice</button>
 
 </form>
 
-
 <script>
+
 function addProduct() {
-    const container = document.getElementById("product-container");
 
-    const row = document.createElement("div");
-    row.classList.add("product-row");
+const container = document.getElementById("product-container");
 
-    row.innerHTML = `
-        <br>
-        Product:
-        <select name="product_id">
-            {% for product in products %}
-            <option value="{{ product.id }}">
-                {{ product.name }} (Stock: {{ product.stock }})
-            </option>
-            {% endfor %}
-        </select>
+const row = document.createElement("div");
 
-        Quantity:
-        <input type="number" name="quantity" required>
-    `;
+row.innerHTML = `
+<br>
+Product:
+<select name="product_id[]">
+{% for product in products %}
+<option value="{{ product.id }}">
+{{ product.name }} (Stock: {{ product.stock }})
+</option>
+{% endfor %}
+</select>
 
-    container.appendChild(row);
+Quantity:
+<input type="number" name="quantity[]" min="1" value="1" required>
+`;
+
+container.appendChild(row);
+
 }
+
 </script>
 
 {% endblock %}

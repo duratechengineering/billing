@@ -27,14 +27,14 @@
     <div class="card">
         <h3>Product List</h3>
 
-        <table class="modern-table">
+        <!-- <table class="modern-table">
             <tr>
                 <th>Name</th>
                 <th>Price</th>
                 <th>Stock</th>
-            </tr>
+            </tr> -->
 
-            {% for product in products %}
+            <!-- {% for product in products %}
             <tr>
                 <td>{{ product.name }}</td>
                 <td>₹ {{ product.price }}</td>
@@ -45,9 +45,31 @@
                         {{ product.stock }}
                     {% endif %}
                 </td>
-            </tr>
+                <td>
+            <a href="/edit_product/{{ product.id }}">Restock</a>
+        </td>
+            </tr> -->
             {% endfor %}
         </table>
+        <table>
+    <tr>
+        <th>Name</th>
+        <th>Price</th>
+        <th>Stock</th>
+        <th>Action</th>
+    </tr>
+
+    {% for product in products %}
+    <tr>
+        <td>{{ product.name }}</td>
+        <td>₹ {{ product.price }}</td>
+        <td>{{ product.stock }}</td>
+        <td>
+            <a href="/edit_product/{{ product.id }}">Restock</a>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
     </div>
 
 </div>

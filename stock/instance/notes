@@ -1,0 +1,3 @@
+python --version
+python -m pip install flask-mysqldb
+python app.py

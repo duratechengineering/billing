@@ -1,0 +1,21 @@
+<h1>Store Dashboard</h1>
+
+<h2>Today's Sales: ₹{{ daily_sales }}</h2>
+<h2>Monthly Sales: ₹{{ monthly_sales }}</h2>
+
+<h3>Top Selling Products</h3>
+
+<table border="1">
+<tr>
+<th>Product</th>
+<th>Quantity Sold</th>
+</tr>
+
+{% for product in top_products %}
+<tr>
+<td>{{ product[0] }}</td>
+<td>{{ product[1] }}</td>
+</tr>
+{% endfor %}
+
+</table>

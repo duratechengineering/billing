@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, redirect, session
 from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
+from sqlalchemy import func
 
 app = Flask(__name__)
 app.secret_key = "secret123"
@@ -10,7 +11,7 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
 
-# ------------------ DATABASE MODELS ------------------
+# ------------------ MODELS ------------------
 
 class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -41,119 +42,98 @@ class InvoiceItem(db.Model):
     price = db.Column(db.Float)
     total = db.Column(db.Float)
 
+# ------------------ AUTH ------------------
 
-# ------------------ SIGNUP ------------------
-
-@app.route("/signup", methods=["GET", "POST"])
+@app.route("/signup", methods=["GET","POST"])
 def signup():
     if request.method == "POST":
-        username = request.form["username"]
-        email = request.form["email"]
-        password = request.form["password"]
-
-        new_user = User(username=username, email=email, password=password)
-        db.session.add(new_user)
+        user = User(
+            username=request.form["username"],
+            email=request.form["email"],
+            password=request.form["password"]
+        )
+        db.session.add(user)
         db.session.commit()
-
         return redirect("/login")
 
     return render_template("signup.html")
 
 
-# ------------------ LOGIN ------------------
-
-@app.route("/login", methods=["GET", "POST"])
+@app.route("/login", methods=["GET","POST"])
 def login():
     if request.method == "POST":
-        email = request.form["email"]
-        password = request.form["password"]
-
-        user = User.query.filter_by(email=email, password=password).first()
+        user = User.query.filter_by(
+            email=request.form["email"],
+            password=request.form["password"]
+        ).first()
 
         if user:
             session["user_id"] = user.id
             session["username"] = user.username
             return redirect("/")
-        else:
-            return "Invalid Login"
+        return "Invalid Login"
 
     return render_template("login.html")
 
 
-# ------------------ LOGOUT ------------------
-
 @app.route("/logout")
 def logout():
-    session.pop("user_id", None)
-    session.pop("username", None)
+    session.clear()
     return redirect("/login")
-
 
 # ------------------ HOME ------------------
 
-@app.route('/')
+@app.route("/")
 def index():
     if "user_id" not in session:
         return redirect("/login")
 
-    products = Product.query.filter_by(
-        user_id=session["user_id"]
-    ).all()
+    products = Product.query.filter_by(user_id=session["user_id"]).all()
+    return render_template("index.html", products=products)
 
-    return render_template('index.html', products=products)
+# ------------------ PRODUCT ------------------
 
-
-# ------------------ ADD PRODUCT ------------------
-
-@app.route('/add_product', methods=['POST'])
+@app.route("/add_product", methods=["POST"])
 def add_product():
     if "user_id" not in session:
         return redirect("/login")
 
-    name = request.form['name']
-    price = float(request.form['price'])
-    stock = int(request.form['stock'])
-
-    new_product = Product(
-        name=name,
-        price=price,
-        stock=stock,
+    product = Product(
+        name=request.form["name"],
+        price=float(request.form["price"]),
+        stock=int(request.form["stock"]),
         user_id=session["user_id"]
     )
-
-    db.session.add(new_product)
+    db.session.add(product)
     db.session.commit()
+    return redirect("/")
+    
+# ------------------ edit invoice ------------------
 
-    return redirect('/')
-
-
-# ------------------ GENERATE INVOICE ------------------
-
-@app.route('/generate_invoice', methods=['GET', 'POST'])
-def generate_invoice():
+@app.route("/edit_invoice/<int:id>", methods=["GET", "POST"])
+def edit_invoice(id):
 
     if "user_id" not in session:
         return redirect("/login")
 
-    products = Product.query.filter_by(
-        user_id=session["user_id"]
-    ).all()
+    invoice = Invoice.query.get_or_404(id)
+    items = InvoiceItem.query.filter_by(invoice_id=id).all()
+    products = Product.query.filter_by(user_id=session["user_id"]).all()
 
-    if request.method == 'POST':
+    if request.method == "POST":
 
-        product_ids = request.form.getlist('product_id')
-        quantities = request.form.getlist('quantity')
+        # restore old stock
+        for item in items:
+            product = Product.query.get(item.product_id)
+            product.stock += item.quantity
+            db.session.delete(item)
 
-        new_invoice = Invoice(user_id=session["user_id"])
-        db.session.add(new_invoice)
-        db.session.commit()
+        product_ids = request.form.getlist("product_id[]")
+        quantities = request.form.getlist("quantity[]")
 
         for i in range(len(product_ids)):
             product = Product.query.get(int(product_ids[i]))
             qty = int(quantities[i])
-
-            if qty <= 0:
-                continue
 
             if product.stock < qty:
                 return f"Not enough stock for {product.name}"
@@ -161,8 +141,61 @@ def generate_invoice():
             total = product.price * qty
             product.stock -= qty
 
+            new_item = InvoiceItem(
+                invoice_id=id,
+                product_id=product.id,
+                quantity=qty,
+                price=product.price,
+                total=total
+            )
+
+            db.session.add(new_item)
+
+        db.session.commit()
+        return redirect("/invoices")
+
+    return render_template("edit_invoice.html",
+                           invoice=invoice,
+                           items=items,
+                           products=products)
+# ------------------ GENERATE INVOICE ------------------
+
+@app.route("/generate_invoice", methods=["GET","POST"])
+def generate_invoice():
+
+    if "user_id" not in session:
+        return redirect("/login")
+
+    products = Product.query.filter_by(user_id=session["user_id"]).all()
+
+    if request.method == "POST":
+
+        product_ids = request.form.getlist("product_id[]")
+        quantities = request.form.getlist("quantity[]")
+
+        invoice = Invoice(user_id=session["user_id"])
+        db.session.add(invoice)
+        db.session.commit()
+
+        for i in range(len(product_ids)):
+
+            product = Product.query.get(int(product_ids[i]))
+            qty = int(quantities[i])
+
+            if qty <= 0:
+                continue
+
+            if product.stock == 0:
+                return f"{product.name} is Out of Stock ❌"
+
+            if product.stock < qty:
+                return f"Only {product.stock} left for {product.name}"
+
+            total = product.price * qty
+            product.stock -= qty
+
             item = InvoiceItem(
-                invoice_id=new_invoice.id,
+                invoice_id=invoice.id,
                 product_id=product.id,
                 quantity=qty,
                 price=product.price,
@@ -172,66 +205,56 @@ def generate_invoice():
             db.session.add(item)
 
         db.session.commit()
-        return redirect('/invoices')
+        return redirect("/invoices")
 
-    return render_template('invoice.html', products=products)
-
+    return render_template("invoice.html", products=products)
 
 # ------------------ VIEW INVOICES ------------------
 
-@app.route('/invoices')
+@app.route("/invoices")
 def invoices():
 
     if "user_id" not in session:
         return redirect("/login")
 
-    all_invoices = Invoice.query.filter_by(
-        user_id=session["user_id"]
-    ).order_by(Invoice.id.desc()).all()
+    invoices = Invoice.query.filter_by(user_id=session["user_id"]).all()
 
     invoice_data = []
 
-    for invoice in all_invoices:
-        items = InvoiceItem.query.filter_by(invoice_id=invoice.id).all()
+    for inv in invoices:
 
-        total_amount = 0
-        product_list = []
+        items_db = InvoiceItem.query.filter_by(invoice_id=inv.id).all()
 
-        for item in items:
+        product_list = []   # 🔥 renamed (important)
+        total = 0
+
+        for item in items_db:
             product = Product.query.get(item.product_id)
-            total_amount += item.total
 
             product_list.append({
                 "name": product.name,
-                "quantity": item.quantity,
+                "qty": item.quantity,
                 "price": item.price,
-                "item_total": item.total
+                "total": item.total
             })
 
+            total += item.total
+
         invoice_data.append({
-            "id": invoice.id,
-            "date": invoice.date.strftime("%d-%m-%Y %H:%M"),
-            "products": product_list,
-            "total": total_amount
+            "id": inv.id,
+            "date": inv.date,
+            "products": product_list,   # 🔥 fixed key name
+            "total": total
         })
 
     return render_template("invoices.html", invoice_data=invoice_data)
 
-
-# ------------------ PRINT SINGLE INVOICE ------------------
+# ------------------ PRINT ------------------
 
 @app.route("/invoice/<int:id>")
 def invoice_print(id):
 
-    if "user_id" not in session:
-        return redirect("/login")
-
     invoice = Invoice.query.get_or_404(id)
-
-    # Security check
-    if invoice.user_id != session["user_id"]:
-        return "Unauthorized Access"
-
     items_db = InvoiceItem.query.filter_by(invoice_id=id).all()
 
     items = []
@@ -239,7 +262,6 @@ def invoice_print(id):
 
     for item in items_db:
         product = Product.query.get(item.product_id)
-        total += item.total
 
         items.append({
             "name": product.name,
@@ -248,28 +270,19 @@ def invoice_print(id):
             "total": item.total
         })
 
-    return render_template(
-        "invoice_print.html",
-        invoice=invoice,
-        items=items,
-        total=total
-    )
+        total += item.total
 
+    return render_template("invoice_print.html",
+                           invoice=invoice,
+                           items=items,
+                           total=total)
 
-# ------------------ DELETE INVOICE ------------------
+# ------------------ DELETE ------------------
 
-@app.route('/delete_invoice/<int:id>')
+@app.route("/delete_invoice/<int:id>")
 def delete_invoice(id):
 
-    if "user_id" not in session:
-        return redirect("/login")
-
     invoice = Invoice.query.get_or_404(id)
-
-    # Security check
-    if invoice.user_id != session["user_id"]:
-        return "Unauthorized Access"
-
     items = InvoiceItem.query.filter_by(invoice_id=id).all()
 
     for item in items:
@@ -280,12 +293,51 @@ def delete_invoice(id):
     db.session.delete(invoice)
     db.session.commit()
 
-    return redirect('/invoices')
+    return redirect("/invoices")
 
+# ------------------ DASHBOARD ------------------
+
+@app.route("/dashboard")
+def dashboard():
+
+    if "user_id" not in session:
+        return redirect("/login")
+
+    user_id = session["user_id"]
+
+    today = datetime.utcnow().date()
+    month = datetime.utcnow().month
+
+    invoices_today = Invoice.query.filter(
+        func.date(Invoice.date) == today,
+        Invoice.user_id == user_id
+    ).all()
+
+    daily_sales = sum(
+        item.total
+        for inv in invoices_today
+        for item in InvoiceItem.query.filter_by(invoice_id=inv.id)
+    )
+
+    invoices_month = Invoice.query.filter(
+        func.extract('month', Invoice.date) == month,
+        Invoice.user_id == user_id
+    ).all()
+
+    monthly_sales = sum(
+        item.total
+        for inv in invoices_month
+        for item in InvoiceItem.query.filter_by(invoice_id=inv.id)
+    )
+
+    return render_template("dashboard.html",
+                           daily_sales=daily_sales,
+                           monthly_sales=monthly_sales)
 
 # ------------------ MAIN ------------------
 
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
+
     app.run(debug=True)

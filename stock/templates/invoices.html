@@ -20,7 +20,7 @@
 
         <td>
             {% for product in invoice.products %}
-                {{ product.name }} - Qty: {{ product.quantity }} (₹{{ product.item_total }}) <br>
+                {{ product.name }} - Qty: {{ product.qty }} (₹{{ product.total }}) <br>
             {% endfor %}
         </td>
 
@@ -28,11 +28,11 @@
 
         <td>
             <a href="/invoice/{{ invoice.id }}">Print</a> |
+            <a href="/edit_invoice/{{ invoice.id }}">Edit</a> |
             <a href="/delete_invoice/{{ invoice.id }}">Delete</a>
         </td>
     </tr>
     {% endfor %}
-
 </table>
 
 {% endblock %}
